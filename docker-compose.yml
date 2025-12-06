@@ -1,0 +1,31 @@
+
+version: '3.8'
+services:
+  titans-app:
+    build: .
+    env_file: .env
+    volumes:
+      - ./app:/app/app
+      - ./data:/app/data
+    ports:
+      - "8000:8000"
+      - "8265:8265"
+      - "8001:8001"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      - redis
+      - prometheus
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+  prometheus:
+    image: prom/prometheus
+    ports:
+      - "9090:9090"

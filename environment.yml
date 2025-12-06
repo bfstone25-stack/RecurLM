@@ -1,0 +1,43 @@
+name: titanspp
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pytorch>=2.1
+  - pytorch-cuda=12.1  # ⚠️ 保留：这是 PyTorch 推荐的 CUDA 运行时依赖
+  - torchvision
+  # - cudatoolkit=12.1 # ❌ 移除：这是冲突的根源
+  
+  # Data & Model Runtime
+  - transformers>=4.35
+  - sentence-transformers>=2.2.2
+  - accelerate
+  - safetensors
+  - einops
+
+  # Databases
+  - neo4j-python-driver>=5.14
+  - chromadb>=0.4.18
+
+  # API / Server
+  - fastapi>=0.110
+  - uvicorn>=0.29
+
+  # ETL / Big Data
+  - pyspark>=3.5
+  - pandas
+  - numpy
+
+  # Reliability / Utilities
+  - requests
+  - python-dotenv
+  - tenacity
+  - tqdm
+  - pillow
+
+  # Optional (highly recommended)
+  - jupyterlab
+  - ipykernel
+
