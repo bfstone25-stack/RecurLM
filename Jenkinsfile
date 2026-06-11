@@ -1,18 +1,11 @@
 // Titans++ Jenkins Declarative Pipeline
 //
-// GitHub ↔ Jenkins integration:
-//   Jenkins polls GitHub every 5 minutes for new commits.
-//   No public URL or webhook needed — works fully offline / behind NAT.
-//   To reduce latency to ~30s, install the "GitHub" plugin in Jenkins and
-//   enable "Build when a change is pushed to GitHub" in the job config.
-//
-// Stages: Lint → Test → Build → Publish → Deploy
-// Images pushed to the local registry at localhost:5050 (no Docker Hub needed)
+// Lint + Test run inside a python:3.11-slim container (no Python needed on Jenkins host).
+// Build + Publish + Deploy run on the Jenkins agent directly (needs Docker socket).
 
 pipeline {
     agent any
 
-    // ── Poll GitHub every 5 minutes ───────────────────────────────────────────
     triggers {
         pollSCM("H/5 * * * *")
     }
@@ -20,7 +13,6 @@ pipeline {
     environment {
         REGISTRY     = "localhost:5050"
         IMAGE_NAME   = "titans-gateway"
-        // Short SHA tag for full traceability
         IMAGE_TAG    = "${REGISTRY}/${IMAGE_NAME}:${GIT_COMMIT.take(8)}"
         IMAGE_LATEST = "${REGISTRY}/${IMAGE_NAME}:latest"
     }
@@ -35,20 +27,34 @@ pipeline {
 
         // ── Stage 1: Lint ──────────────────────────────────────────────────────
         stage("Lint") {
+            agent {
+                docker {
+                    image "python:3.11-slim"
+                    reuseNode true
+                }
+            }
             steps {
                 sh """
-                    python3 -m pip install --quiet ruff
-                    python3 -m ruff check app/ common/ airflow/
+                    pip install --quiet ruff
+                    ruff check app/ common/ airflow/ --output-format=github
                 """
             }
         }
 
         // ── Stage 2: Test ──────────────────────────────────────────────────────
         stage("Test") {
+            agent {
+                docker {
+                    image "python:3.11-slim"
+                    args  "-v /tmp/pip-cache:/root/.cache/pip"
+                    reuseNode true
+                }
+            }
             steps {
                 sh """
-                    python3 -m pip install --quiet -r requirements.txt pytest pytest-asyncio
-                    python3 -m pytest tests/ -v --tb=short --junitxml=test-results.xml
+                    pip install --quiet torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+                    pip install --quiet -r requirements.txt pytest pytest-asyncio
+                    pytest tests/ -v --tb=short --junitxml=test-results.xml
                 """
             }
             post {
@@ -75,8 +81,7 @@ pipeline {
             }
         }
 
-        // ── Stage 5: Deploy ────────────────────────────────────────────────────
-        // On main: pulls fresh image, restarts only the gateway container.
+        // ── Stage 5: Deploy (main branch only) ────────────────────────────────
         stage("Deploy") {
             when { branch "main" }
             steps {
@@ -90,10 +95,10 @@ pipeline {
 
     post {
         success {
-            echo "✓ Pipeline passed — API: http://localhost:8000  Jenkins: http://localhost:8090"
+            echo "Pipeline passed — API: http://localhost:8000  Jenkins: http://localhost:8090"
         }
         failure {
-            echo "✗ Pipeline FAILED — check the stage logs above."
+            echo "Pipeline FAILED — check stage logs above."
         }
         cleanup {
             sh "docker image prune -f"
