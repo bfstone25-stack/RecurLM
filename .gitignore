@@ -1,4 +1,22 @@
 __pycache__/
 *.pyc
+*.pyo
 venv/
+.venv/
 .DS_Store
+
+# Secrets — never commit
+.env
+*.key
+*.pem
+
+# Data / artifacts
+minio-data/
+data/
+mlflow.db
+mlruns/
+
+# Build artifacts
+dist/
+build/
+*.egg-info/

@@ -1,31 +1,142 @@
+version: "3.9"
 
-version: '3.8'
 services:
-  titans-app:
+  # ── Titans++ Gateway ──────────────────────────────────────────────────────────
+  titans-gateway:
     build: .
     env_file: .env
-    volumes:
-      - ./app:/app/app
-      - ./data:/app/data
     ports:
-      - "8000:8000"
-      - "8265:8265"
-      - "8001:8001"
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+      - "8000:8000"   # API
+      - "8001:8001"   # Prometheus metrics
     depends_on:
       - redis
       - prometheus
+      - jaeger
+      - mlflow
+      - minio
+    environment:
+      - RAY_ADDRESS=local
+    # GPU reservation removed for macOS/CPU-only deployments.
+    # Re-add the deploy.resources.reservations block when running on NVIDIA hosts.
+
+  # ── RAG: ChromaDB vector store ───────────────────────────────────────────────
+  # Stores CLIP embeddings for text / images / audio (unified 512-dim space).
+  # Also backs the persistent LTM ANN index in production mode.
+  chromadb:
+    image: chromadb/chroma:latest
+    ports:
+      - "8002:8000"    # host 8002 → container 8000 (avoids conflict with gateway)
+    volumes:
+      - chroma-data:/chroma/chroma
+    environment:
+      ANONYMIZED_TELEMETRY: "false"
+
+  # ── Storage: Redis inference cache ────────────────────────────────────────────
   redis:
-    image: redis:alpine
+    image: redis:7-alpine
     ports:
       - "6379:6379"
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+
+  # ── Storage: MinIO object store ───────────────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+      - "9001:9001"   # Console
+    volumes:
+      - minio-data:/data
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+
+  # ── Observability: Prometheus ─────────────────────────────────────────────────
   prometheus:
-    image: prom/prometheus
+    image: prom/prometheus:latest
     ports:
       - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  # ── Observability: Grafana ────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    depends_on:
+      - prometheus
+
+  # ── Observability: Jaeger tracing ─────────────────────────────────────────────
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686"   # UI
+      - "4317:4317"     # OTLP gRPC
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  # ── MLflow experiment tracker ─────────────────────────────────────────────────
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.14.1
+    ports:
+      - "5001:5001"
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5001
+      --backend-store-uri sqlite:///mlflow.db
+      --default-artifact-root s3://titans-artifacts/mlflow
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    depends_on:
+      - minio
+
+  # ── Airflow orchestration ─────────────────────────────────────────────────────
+  airflow:
+    image: apache/airflow:2.9.3
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    command: standalone
+
+  # ── CI/CD: Jenkins ────────────────────────────────────────────────────────────
+  # UI: http://localhost:8090  (8080 is taken by Airflow)
+  # First run: get admin password with:
+  #   docker compose exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+  jenkins:
+    image: jenkins/jenkins:lts-jdk17
+    ports:
+      - "8090:8080"    # Jenkins web UI
+      - "50000:50000"  # Jenkins agent JNLP port
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      # Mount Docker socket so Jenkins can build images on the host
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      # Skip the setup wizard on first boot (optional — remove to see wizard)
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
+    user: root   # needed to access Docker socket
+
+  # ── CI/CD: Local Docker registry ─────────────────────────────────────────────
+  # Replaces ghcr.io for local builds: push to localhost:5050, pull from registry:5000
+  registry:
+    image: registry:2
+    ports:
+      - "5050:5000"
+    volumes:
+      - registry-data:/var/lib/registry
+
+volumes:
+  minio-data:
+  jenkins-home:
+  registry-data:
+  chroma-data:
