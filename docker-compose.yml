@@ -120,7 +120,7 @@ services:
     volumes:
       - jenkins-home:/var/jenkins_home
       # Mount Docker socket so Jenkins can build images on the host
-      - /var/run/docker.sock:/var/run/docker.sock
+      - /Users/blazefrankstone/.colima/default/docker.sock:/var/run/docker.sock
     environment:
       # Skip the setup wizard on first boot (optional — remove to see wizard)
       JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"

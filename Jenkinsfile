@@ -1,7 +1,8 @@
 // Titans++ Jenkins Declarative Pipeline
 //
-// Lint + Test run inside a python:3.11-slim container (no Python needed on Jenkins host).
-// Build + Publish + Deploy run on the Jenkins agent directly (needs Docker socket).
+// All stages run on the Jenkins agent directly.
+// Jenkins container has Python3, pip, and Docker CLI installed.
+// Docker socket is mounted from Colima: ~/.colima/default/docker.sock
 
 pipeline {
     agent any
@@ -27,34 +28,23 @@ pipeline {
 
         // ── Stage 1: Lint ──────────────────────────────────────────────────────
         stage("Lint") {
-            agent {
-                docker {
-                    image "python:3.11-slim"
-                    reuseNode true
-                }
-            }
             steps {
                 sh """
-                    pip install --quiet ruff
-                    ruff check app/ common/ airflow/ --output-format=github
+                    python3 -m pip install --quiet --break-system-packages ruff
+                    python3 -m ruff check app/ common/ airflow/ --output-format=github
                 """
             }
         }
 
         // ── Stage 2: Test ──────────────────────────────────────────────────────
         stage("Test") {
-            agent {
-                docker {
-                    image "python:3.11-slim"
-                    args  "-v /tmp/pip-cache:/root/.cache/pip"
-                    reuseNode true
-                }
-            }
             steps {
                 sh """
-                    pip install --quiet torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
-                    pip install --quiet -r requirements.txt pytest pytest-asyncio
-                    pytest tests/ -v --tb=short --junitxml=test-results.xml
+                    python3 -m pip install --quiet --break-system-packages \
+                        torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+                    python3 -m pip install --quiet --break-system-packages \
+                        -r requirements.txt pytest pytest-asyncio
+                    python3 -m pytest tests/ -v --tb=short --junitxml=test-results.xml
                 """
             }
             post {
