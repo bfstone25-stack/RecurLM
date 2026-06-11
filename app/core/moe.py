@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 from torch import Tensor
-from typing import List, Tuple
+from typing import Tuple
 
 
 class TopKRouter(nn.Module):

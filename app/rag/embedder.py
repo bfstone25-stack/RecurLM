@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import io
 import os
-from functools import lru_cache
 from typing import Union
 
 import numpy as np

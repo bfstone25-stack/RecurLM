@@ -36,7 +36,8 @@ def _load_challenger(**ctx):
 
 
 def _run_benchmarks(**ctx):
-    import subprocess, json, os
+    import subprocess
+    import json
     version = ctx["ti"].xcom_pull(key="challenger_version")
     results = {}
     for bench in BENCHMARKS:
@@ -50,7 +51,8 @@ def _run_benchmarks(**ctx):
 
 
 def _compare_and_decide(**ctx):
-    import mlflow, os, json
+    import mlflow
+    import os
     mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://mlflow:5001"))
     client = mlflow.MlflowClient()
 
@@ -80,7 +82,8 @@ def _compare_and_decide(**ctx):
 
 
 def _promote_model(**ctx):
-    import mlflow, os
+    import mlflow
+    import os
     mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://mlflow:5001"))
     client = mlflow.MlflowClient()
     version = ctx["ti"].xcom_pull(key="challenger_version")

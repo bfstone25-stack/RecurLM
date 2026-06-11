@@ -3,8 +3,6 @@ MinIO / S3-compatible object store for model artifacts and images.
 Uses boto3; switch to production S3 by changing endpoint_url.
 """
 import os
-import io
-from typing import bytes as Bytes
 
 import boto3
 from botocore.exceptions import ClientError

@@ -20,9 +20,8 @@ from __future__ import annotations
 import hashlib
 import os
 from pathlib import Path
-from typing import Optional
 
-from app.rag.embedder import embed_text, embed_image, embed_audio, EMBED_DIM
+from app.rag.embedder import embed_text, embed_image, embed_audio
 from app.config import settings
 
 COLLECTION_NAME = "titans_knowledge_base"

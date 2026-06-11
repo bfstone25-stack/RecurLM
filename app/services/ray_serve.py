@@ -8,7 +8,6 @@ Circuit breaker + exponential-backoff retry are preserved.
 """
 from __future__ import annotations
 
-import asyncio
 import time
 from typing import Any
 
@@ -19,7 +18,6 @@ from app.config import settings
 from app.core.modeling import TitansModel
 from app.core.orchestration import build_graph, DecodeState
 from app.services.circuit_breaker import CircuitBreaker
-from common import metrics
 
 _RETRY_ATTEMPTS = 3
 _RETRY_BASE_DELAY = 1.0
@@ -96,7 +94,8 @@ class TitansActor:
     def _log_metrics(self, state: DecodeState) -> None:
         """Push metrics to MLflow — silent on failure so inference is never blocked."""
         try:
-            import mlflow, os
+            import mlflow
+            import os
             mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://mlflow:5001"))
             mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT", "titans-plus-plus"))
             with mlflow.start_run(run_name="decode-step"):

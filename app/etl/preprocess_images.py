@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from pyspark.sql import SparkSession, DataFrame
 from pyspark.sql.functions import col, udf
-from pyspark.sql.types import BinaryType, StringType, IntegerType
+from pyspark.sql.types import BinaryType, StringType
 from PIL import Image
 import io
 import base64

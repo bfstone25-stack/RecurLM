@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -c ' *)",
+      "Bash(export CLAUDE_CODE_TMPDIR=/tmp)",
+      "Bash(grep -n \"Neo4j\\\\|CHROMA\\\\|chroma\" /Users/blazefrankstone/Projects/RecurLM/.env.example)",
+      "Bash(python3 -c \"from typing import Callable; print\\(Callable\\)\")",
+      "Bash(python3 -m pytest tests/test_circuit_breaker.py tests/test_middleware.py -v)",
+      "Bash(pip3 install *)",
+      "Bash(python3 -m pytest tests/test_rag.py -v)",
+      "Bash(python3 -m pytest tests/ -v)",
+      "Bash(docker compose *)",
+      "Read(//Applications/**)",
+      "Read(//Users/blazefrankstone/Applications/**)",
+      "Bash(brew list *)",
+      "Bash(brew --version)",
+      "Bash(brew install *)",
+      "Bash(rm -f /Users/blazefrankstone/Library/Caches/Homebrew/downloads/*.incomplete 2>/dev/null *)",
+      "Bash(colima start *)",
+      "Bash(colima status *)"
+    ],
+    "additionalDirectories": [
+      "/Users/blazefrankstone/Library/Caches/Homebrew/downloads"
+    ]
+  }
+}

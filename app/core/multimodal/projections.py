@@ -1,6 +1,5 @@
 # app/core/multimodal/projections.py
 
-import torch
 import torch.nn as nn
 from torch import Tensor
 

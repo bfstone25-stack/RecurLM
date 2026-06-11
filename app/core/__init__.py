@@ -1,3 +1,2 @@
-
-from .layers import FixedPointAttentionLayer
-from .modeling import TitansModel
+from .layers import FixedPointAttentionLayer as FixedPointAttentionLayer
+from .modeling import TitansModel as TitansModel
