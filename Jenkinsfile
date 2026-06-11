@@ -39,18 +39,14 @@ pipeline {
         // ── Stage 2: Test ──────────────────────────────────────────────────────
         stage("Test") {
             steps {
+                // Tests mock all heavy deps (torch, chromadb, sentence-transformers)
+                // so we only need the lightweight test + utility packages.
                 sh """
                     python3 -m pip install --quiet --break-system-packages \
-                        torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
-                    python3 -m pip install --quiet --break-system-packages \
-                        -r requirements.txt pytest pytest-asyncio
-                    python3 -m pytest tests/ -v --tb=short --junitxml=test-results.xml
+                        numpy pytest pytest-asyncio fastapi pydantic \
+                        prometheus_client opentelemetry-sdk redis
+                    python3 -m pytest tests/ -v --tb=short
                 """
-            }
-            post {
-                always {
-                    junit "test-results.xml"
-                }
             }
         }
 
