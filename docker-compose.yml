@@ -113,7 +113,8 @@ services:
   # First run: get admin password with:
   #   docker compose exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
   jenkins:
-    image: jenkins/jenkins:lts-jdk17
+    build: ./infra/jenkins   # custom image: lts-jdk17 + python3 + docker CLI
+    image: titans-jenkins:local
     ports:
       - "8090:8080"    # Jenkins web UI
       - "50000:50000"  # Jenkins agent JNLP port
