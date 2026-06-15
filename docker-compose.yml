@@ -1,5 +1,10 @@
 version: "3.9"
 
+# Shared infra (redis, minio, prometheus, grafana, jaeger, neo4j) is managed
+# by BV-ToT/infra. Start that first:
+#   cd ../BV-ToT/infra && docker compose up -d
+# This compose joins infra_default so titans-gateway can reach all shared services.
+
 services:
   # ── Titans++ Gateway ──────────────────────────────────────────────────────────
   titans-gateway:
@@ -9,19 +14,16 @@ services:
       - "8000:8000"   # API
       - "8001:8001"   # Prometheus metrics
     depends_on:
-      - redis
-      - prometheus
-      - jaeger
+      - chromadb
       - mlflow
-      - minio
     environment:
       - RAY_ADDRESS=local
-    # GPU reservation removed for macOS/CPU-only deployments.
-    # Re-add the deploy.resources.reservations block when running on NVIDIA hosts.
+    networks:
+      - default
+      - infra_default
 
   # ── RAG: ChromaDB vector store ───────────────────────────────────────────────
-  # Stores CLIP embeddings for text / images / audio (unified 512-dim space).
-  # Also backs the persistent LTM ANN index in production mode.
+  # RecurLM-specific instance — use collection prefix "recurlm_*"
   chromadb:
     image: chromadb/chroma:latest
     ports:
@@ -31,54 +33,8 @@ services:
     environment:
       ANONYMIZED_TELEMETRY: "false"
 
-  # ── Storage: Redis inference cache ────────────────────────────────────────────
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
-
-  # ── Storage: MinIO object store ───────────────────────────────────────────────
-  minio:
-    image: minio/minio:latest
-    ports:
-      - "9000:9000"
-      - "9001:9001"   # Console
-    volumes:
-      - minio-data:/data
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    command: server /data --console-address ":9001"
-
-  # ── Observability: Prometheus ─────────────────────────────────────────────────
-  prometheus:
-    image: prom/prometheus:latest
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-
-  # ── Observability: Grafana ────────────────────────────────────────────────────
-  grafana:
-    image: grafana/grafana:latest
-    ports:
-      - "3000:3000"
-    environment:
-      GF_SECURITY_ADMIN_PASSWORD: admin
-    depends_on:
-      - prometheus
-
-  # ── Observability: Jaeger tracing ─────────────────────────────────────────────
-  jaeger:
-    image: jaegertracing/all-in-one:latest
-    ports:
-      - "16686:16686"   # UI
-      - "4317:4317"     # OTLP gRPC
-    environment:
-      COLLECTOR_OTLP_ENABLED: "true"
-
   # ── MLflow experiment tracker ─────────────────────────────────────────────────
+  # Port 5001 (BV-ToT uses 5000) — separate experiment tracking per project
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.14.1
     ports:
@@ -93,8 +49,9 @@ services:
       MLFLOW_S3_ENDPOINT_URL: http://minio:9000
       AWS_ACCESS_KEY_ID: minioadmin
       AWS_SECRET_ACCESS_KEY: minioadmin
-    depends_on:
-      - minio
+    networks:
+      - default
+      - infra_default   # needs to reach shared minio
 
   # ── Airflow orchestration ─────────────────────────────────────────────────────
   airflow:
@@ -120,15 +77,12 @@ services:
       - "50000:50000"  # Jenkins agent JNLP port
     volumes:
       - jenkins-home:/var/jenkins_home
-      # Mount Docker socket so Jenkins can build images on the host
-      - /Users/blazefrankstone/.colima/default/docker.sock:/var/run/docker.sock
+      - /var/run/docker.sock:/var/run/docker.sock   # GCP Linux socket (not Colima)
     environment:
-      # Skip the setup wizard on first boot (optional — remove to see wizard)
       JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
     user: root   # needed to access Docker socket
 
   # ── CI/CD: Local Docker registry ─────────────────────────────────────────────
-  # Replaces ghcr.io for local builds: push to localhost:5050, pull from registry:5000
   registry:
     image: registry:2
     ports:
@@ -137,7 +91,11 @@ services:
       - registry-data:/var/lib/registry
 
 volumes:
-  minio-data:
+  chroma-data:
   jenkins-home:
   registry-data:
-  chroma-data:
+
+networks:
+  default: {}
+  infra_default:
+    external: true
