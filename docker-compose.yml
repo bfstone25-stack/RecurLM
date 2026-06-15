@@ -1,101 +1,24 @@
 version: "3.9"
 
-# Shared infra (redis, minio, prometheus, grafana, jaeger, neo4j) is managed
-# by BV-ToT/infra. Start that first:
-#   cd ../BV-ToT/infra && docker compose up -d
-# This compose joins infra_default so titans-gateway can reach all shared services.
+# RecurLM docker-compose — project-specific services only.
+# Shared infra (Redis, MinIO, MLflow, Grafana, Prometheus, Jaeger,
+# Jenkins, Airflow, ChromaDB, Neo4j) lives in ~/Projects/shared-infra.
+#
+# Isolation in shared services:
+#   Redis    → DB 1
+#   ChromaDB → collections prefixed recurlm_*
+#   MLflow   → experiment: recurlm
+#   MinIO    → bucket: recurlm
+#   Jaeger   → service name prefix: recurlm
 
 services:
-  # ── Titans++ Gateway ──────────────────────────────────────────────────────────
+
+  # ── Titans++ Gateway ──────────────────────────────────────────────────────
   titans-gateway:
     build: .
     env_file: .env
     ports:
       - "8000:8000"   # API
-      - "8001:8001"   # Prometheus metrics
-    depends_on:
-      - chromadb
-      - mlflow
+      - "8002:8001"   # Prometheus metrics → shared prometheus scrapes :8002
     environment:
       - RAY_ADDRESS=local
-    networks:
-      - default
-      - infra_default
-
-  # ── RAG: ChromaDB vector store ───────────────────────────────────────────────
-  # RecurLM-specific instance — use collection prefix "recurlm_*"
-  chromadb:
-    image: chromadb/chroma:latest
-    ports:
-      - "8002:8000"    # host 8002 → container 8000 (avoids conflict with gateway)
-    volumes:
-      - chroma-data:/chroma/chroma
-    environment:
-      ANONYMIZED_TELEMETRY: "false"
-
-  # ── MLflow experiment tracker ─────────────────────────────────────────────────
-  # Port 5001 (BV-ToT uses 5000) — separate experiment tracking per project
-  mlflow:
-    image: ghcr.io/mlflow/mlflow:v2.14.1
-    ports:
-      - "5001:5001"
-    command: >
-      mlflow server
-      --host 0.0.0.0
-      --port 5001
-      --backend-store-uri sqlite:///mlflow.db
-      --default-artifact-root s3://titans-artifacts/mlflow
-    environment:
-      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
-      AWS_ACCESS_KEY_ID: minioadmin
-      AWS_SECRET_ACCESS_KEY: minioadmin
-    networks:
-      - default
-      - infra_default   # needs to reach shared minio
-
-  # ── Airflow orchestration ─────────────────────────────────────────────────────
-  airflow:
-    image: apache/airflow:2.9.3
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./airflow/dags:/opt/airflow/dags
-    environment:
-      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-    command: standalone
-
-  # ── CI/CD: Jenkins ────────────────────────────────────────────────────────────
-  # UI: http://localhost:8090  (8080 is taken by Airflow)
-  # First run: get admin password with:
-  #   docker compose exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
-  jenkins:
-    build: ./infra/jenkins   # custom image: lts-jdk17 + python3 + docker CLI
-    image: titans-jenkins:local
-    ports:
-      - "8090:8080"    # Jenkins web UI
-      - "50000:50000"  # Jenkins agent JNLP port
-    volumes:
-      - jenkins-home:/var/jenkins_home
-      - /var/run/docker.sock:/var/run/docker.sock   # GCP Linux socket (not Colima)
-    environment:
-      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
-    user: root   # needed to access Docker socket
-
-  # ── CI/CD: Local Docker registry ─────────────────────────────────────────────
-  registry:
-    image: registry:2
-    ports:
-      - "5050:5000"
-    volumes:
-      - registry-data:/var/lib/registry
-
-volumes:
-  chroma-data:
-  jenkins-home:
-  registry-data:
-
-networks:
-  default: {}
-  infra_default:
-    external: true
