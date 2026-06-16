@@ -13,9 +13,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # On GPU hosts set BUILD_TARGET=gpu in docker build args to get CUDA wheels instead.
 ARG BUILD_TARGET=cpu
 RUN if [ "$BUILD_TARGET" = "gpu" ]; then \
-        pip install --no-cache-dir torch==2.3.1 --index-url https://download.pytorch.org/whl/cu121; \
+        pip install --no-cache-dir torch==2.4.0 --index-url https://download.pytorch.org/whl/cu121; \
     else \
-        pip install --no-cache-dir torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu; \
+        pip install --no-cache-dir torch==2.4.0 --index-url https://download.pytorch.org/whl/cpu; \
     fi
 
 COPY requirements.txt .
