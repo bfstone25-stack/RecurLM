@@ -1,0 +1,23 @@
+Device: cpu (GPU occupied by parallel training job)
+Loading tokenizer and model: TinyLlama/TinyLlama-1.1B-Chat-v1.0
+trainable params: 1,126,400 || all params: 1,101,174,784 || trainable%: 0.1023
+Dataset size (CPU subset): 100 examples
+MLflow run id: e8abaf8d01ae440498a7bca9f2eecf91
+Ep 1 step 1 | loss=2.1521 acc=0.5536 ltm_hit=0.0000 r_ent=2.0229
+Ep 1 step 2 | loss=2.1487 acc=0.5456 ltm_hit=0.0000 r_ent=1.9872
+Ep 1 step 3 | loss=2.1690 acc=0.5403 ltm_hit=0.0000 r_ent=1.9827
+Ep 1 step 4 | loss=2.1942 acc=0.5258 ltm_hit=0.0000 r_ent=1.8860
+Ep 1 step 5 | loss=2.1643 acc=0.5325 ltm_hit=0.0000 r_ent=1.9394
+Ep 1 step 6 | loss=2.1727 acc=0.5317 ltm_hit=0.0000 r_ent=2.0108
+Ep 1 step 7 | loss=2.1576 acc=0.5332 ltm_hit=0.0000 r_ent=1.9580
+Ep 1 step 8 | loss=2.1678 acc=0.5273 ltm_hit=0.0000 r_ent=1.9257
+Ep 1 step 9 | loss=2.1690 acc=0.5269 ltm_hit=0.0000 r_ent=1.9396
+Ep 1 step 10 | loss=2.1773 acc=0.5226 ltm_hit=0.0000 r_ent=1.9672
+Ep 1 step 11 | loss=2.1676 acc=0.5251 ltm_hit=0.0000 r_ent=2.0301
+Ep 1 step 12 | loss=2.1738 acc=0.5233 ltm_hit=0.0000 r_ent=1.9685
+Checkpoint saved: /home/frankstone/Documents/Projects/Titans++/checkpoints/epoch_1
+Training complete (CPU smoke test).
+Final MLflow run id: e8abaf8d01ae440498a7bca9f2eecf91
+MLflow UI: http://localhost:5000/#/experiments/4/runs/e8abaf8d01ae440498a7bca9f2eecf91
+🏃 View run titans-mini-cpu-smoketest at: http://localhost:5000/#/experiments/4/runs/e8abaf8d01ae440498a7bca9f2eecf91
+🧪 View experiment at: http://localhost:5000/#/experiments/4
