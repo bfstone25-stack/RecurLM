@@ -1,0 +1,10 @@
+
+# Large data files - stored locally only
+data/
+checkpoints/
+models/
+*.tgz
+*.tar.gz
+*.bin
+*.pt
+*.safetensors
