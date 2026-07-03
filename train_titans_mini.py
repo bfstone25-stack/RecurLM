@@ -240,7 +240,7 @@ def main():
                 epoch_ltm  += ltm_hr
                 n_batches  += 1
 
-                if SMOKE and global_step >= 6: break
+                if global_step >= (6 if SMOKE else 150): break
                 if (step + 1) % GRAD_ACCUM == 0:
                     torch.nn.utils.clip_grad_norm_(lora_params, 1.0)
                     optimizer.step()
