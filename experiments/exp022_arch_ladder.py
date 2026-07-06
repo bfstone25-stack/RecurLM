@@ -106,17 +106,21 @@ class Model(nn.Module):
         return x
     def forward(self, X, Q):
         bs = X.shape[0]
-        bank = []
+        slots = []          # paper-faithful LTM: PER-PAIR (k_i, v_i) slots, not chunk gists
+        last_h = None
         for c in range(N_CHUNKS):
             h = self.encode(X[:, c])            # [bs, L_CHUNK, d]
-            bank.append(h.mean(1))              # chunk summary -> memory bank
-        qh = self.encode(Q)                     # [bs, 4, d]
-        q = qh.mean(1, keepdim=True)            # [bs,1,d]
+            last_h = h
+            # write one slot per KV pair: hidden state at the '=' position (pos 2,7,12,...)
+            eq_pos = torch.arange(2, L_CHUNK, 5, device=h.device)
+            slots.append(h[:, eq_pos])          # [bs, n_pairs_per_chunk, d]
+        qh = self.encode(Q)
+        q = qh.mean(1, keepdim=True)
         if self.use_ltm:
-            M = torch.stack(bank, 1)            # [bs, N_CHUNKS, d]  full LTM bank
-            r, _ = self.mem_read(q, M, M)       # trained read over ALL chunks
+            M = torch.cat(slots, 1)             # [bs, ~192 slots, d]  KV-store LTM
+            r, _ = self.mem_read(q, M, M)       # associative read
         else:
-            r = bank[-1].unsqueeze(1)           # vanilla: recency window = last chunk only
+            r = last_h.mean(1, keepdim=True)    # vanilla: recency window = last chunk only
         q = self.fuse(torch.cat([q, r], -1))
         return self.head1(q.squeeze(1)), self.head2(q.squeeze(1))
 
